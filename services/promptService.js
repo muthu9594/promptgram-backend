@@ -20,7 +20,7 @@ const createPrompt = async (promptData, file) => {
         throw new Error("Preview image is required");
     }
 
-    const existing = await db.collection("prompts").findOne({ id: promptData.id });
+    const existing = await db.collection("prompts").findOne({ _id: promptData.id });
 
     const image = await uploadImage(file);
 
@@ -43,6 +43,7 @@ const createPrompt = async (promptData, file) => {
         ratingCount: 0,
         favCount: 0,
         viewCount: 0,
+        packid:promptData.packid,
         // placeholders: {
             previewImageUrl: image.secure_url,
             previewImagePublicId: image.public_id,
@@ -87,6 +88,8 @@ const updatePrompt = async (id, promptData, file) => {
     if (promptData.authorUid !== undefined) updateData.authorUid = promptData.authorUid;
     if (promptData.categoryId !== undefined) updateData.categoryId = promptData.categoryId;
     if (promptData.status !== undefined) updateData.status = promptData.status;
+    if (promptData.packid !== undefined) updateData.packid = promptData.packid;
+
 
     if (promptData.tags !== undefined) {
         updateData.tags = Array.isArray(promptData.tags)
@@ -121,6 +124,23 @@ const updatePrompt = async (id, promptData, file) => {
     }
 
     return db.collection("prompts").findOne({ _id: id });
+};
+
+/**
+ * Get all prompts belonging to a given pack (matches on the packid field
+ * set during createPrompt). Only approved prompts are returned by default,
+ * since pending/rejected ones shouldn't show up in a public pack view.
+ */
+const getPromptsByPackId = async (packid, { status = "approved" } = {}) => {
+    const db = await connectDB();
+
+    const query = { packid };
+    if (status) query.status = status;
+
+    return db.collection("prompts")
+        .find(query)
+        .sort({ createdAt: -1 })
+        .toArray();
 };
 
 /**
@@ -163,12 +183,109 @@ const getAllPrompts = async (filters = {}, pagination = {}) => {
     };
 };
 
+
+
+
+const getMoreLikeThis = async (id, limit = 10) => {
+    const db = await connectDB();
+
+    // 1. Get the current prompt — we need its tags and categoryId to compare against
+    const current = await db.collection("prompts").findOne({ _id: id });
+    if (!current) return [];
+
+    const tags = current.tags || [];
+
+    const pipeline = [
+        // 2. Find candidates: same category OR at least one shared tag,
+        //    excluding the prompt itself and only approved ones
+        {
+            $match: {
+                _id: { $ne: id },
+                status: "approved",
+                $or: [
+                    { categoryId: current.categoryId },
+                    ...(tags.length > 0 ? [{ tags: { $in: tags } }] : [])
+                ]
+            }
+        },
+
+        // 3. Compute similarity signals for each candidate
+        {
+            $addFields: {
+                matchedTagCount: {
+                    $size: { $setIntersection: [{ $ifNull: ["$tags", []] }, tags] }
+                },
+                sameCategory: {
+                    $cond: [{ $eq: ["$categoryId", current.categoryId] }, 1, 0]
+                },
+                trendingScore: {
+                    $add: [
+                        { $multiply: [{ $ifNull: ["$favCount", 0] }, 3] },
+                        { $multiply: [{ $ifNull: ["$ratingCount", 0] }, 2] },
+                        { $multiply: [{ $ifNull: ["$viewCount", 0] }, 1] }
+                    ]
+                }
+            }
+        },
+
+        // 4. Combine into one rankable score: relevance first, trending as tie-breaker
+        {
+            $addFields: {
+                relevanceScore: {
+                    $add: [
+                        { $multiply: ["$matchedTagCount", 10] },
+                        { $multiply: ["$sameCategory", 5] },
+                        "$trendingScore"
+                    ]
+                }
+            }
+        },
+
+        // 5. Best matches first, capped at `limit`
+        { $sort: { relevanceScore: -1 } },
+        { $limit: limit }
+    ];
+
+    return db.collection("prompts").aggregate(pipeline).toArray();
+};
+
+
+
 /**
  * Get a single prompt by its _id.
  */
-const getPromptById = async (id) => {
+// const getPromptById = async (id) => {
+//     const db = await connectDB();
+//     getMoreLikeThis(id,10);
+//     return db.collection("prompts").findOne({ _id: id });
+// };
+
+const getPromptById = async (id, incrementView = true) => {
     const db = await connectDB();
-    return db.collection("prompts").findOne({ _id: id });
+
+    const promptQuery = incrementView
+        ? db.collection("prompts").findOneAndUpdate(
+            { _id: id },
+            { $inc: { viewCount: 1 } },
+            { returnDocument: "after" }
+          )
+        : db.collection("prompts").findOne({ _id: id });
+
+    const [promptResult, moreLikeThis] = await Promise.all([
+        promptQuery,
+        getMoreLikeThis(id, 10)
+    ]);
+
+    // findOneAndUpdate wraps the doc under .value in some driver versions,
+    // findOne returns the doc directly either way
+    const prompt = promptResult?.value !== undefined ? promptResult.value : promptResult;
+
+    if (!prompt) return null;
+
+    return {
+        ...prompt,
+        moreLikeThis
+    };
 };
 
 /**
@@ -263,5 +380,6 @@ module.exports = {
     deletePrompt,
     incrementViewCount,
     updateFavCount,
-    addRating
+    addRating,
+    getPromptsByPackId
 };

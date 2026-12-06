@@ -1,6 +1,7 @@
 require("dotenv").config();
 
 const express = require("express");
+const cors =  require("cors");
 
 const uploadRoutes = require("./routes/uploadRoutes");
 const bannerRoutes = require("./routes/bannerRoutes");
@@ -15,6 +16,7 @@ const homeRoutes = require("./routes/homeRoutes");
 const app = express();
 
 app.use(express.json());
+app.use(cors());
 
 app.use("/api/upload", uploadRoutes);
 app.use("/api/banners", bannerRoutes);

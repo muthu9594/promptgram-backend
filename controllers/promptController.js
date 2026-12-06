@@ -85,13 +85,46 @@ const getAllPrompts = async (req, res) => {
 };
 
 /**
+ * GET /prompts/pack/:packid?status=approved
+ * Get all prompts belonging to a given pack.
+ */
+const getPromptsByPackId = async (req, res) => {
+    try {
+        const { packid } = req.params;
+
+        const {status} = req.query;
+
+        const result = await promptService.getPromptsByPackId(packid, { status });
+
+        res.status(200).json({
+            success: true,
+            result
+        });
+    } catch (error) {
+        console.error("Get prompts by pack id error:", error);
+
+        res.status(500).json({
+            success: false,
+            message: "Failed to fetch prompts for this pack",
+            error: error.message
+        });
+    }
+};
+// add getPromptsByPackId to module.exports
+
+/**
  * GET /prompts/:id
  * Get a single prompt by its _id.
  */
 const getPromptById = async (req, res) => {
     try {
         const { id } = req.params;
-        const result = await promptService.getPromptById(id);
+        // Public frontend: GET /prompt/:id           -> counts as a view (default)
+        // Admin panel:     GET /prompt/:id?incrementView=false -> just fetches, no count
+        const incrementView = req.query.incrementView !== "false";
+
+        const result = await promptService.getPromptById(id, incrementView);
+
 
         if (!result) {
             return res.status(404).json({
@@ -230,5 +263,6 @@ module.exports = {
     getPromptById,
     deletePrompt,
     incrementViewCount,
-    addRating
+    addRating,
+    getPromptsByPackId
 };

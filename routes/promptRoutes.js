@@ -9,7 +9,8 @@ const {
     getPromptById,
     deletePrompt,
     incrementViewCount,
-    addRating
+    addRating,
+    getPromptsByPackId
 } = require("../controllers/promptController");
 
 router.post("/", upload.single("previewImage"), createPrompt);
@@ -19,5 +20,6 @@ router.post("/update-prompt", upload.single("previewImage"), updatePrompt);
 router.post("/delete-prompt", deletePrompt);
 router.post("/view", incrementViewCount);
 router.post("/rate", addRating);
+router.get("/get-prompts-packid/:packid", getPromptsByPackId);
 
 module.exports = router;

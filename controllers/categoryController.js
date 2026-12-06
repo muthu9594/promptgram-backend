@@ -63,6 +63,8 @@ const updateCategory = async (req, res) => {
  */
 const getAllCategories = async (req, res) => {
     try {
+        console.log("REQ:",req);
+        
         const result = await categoryService.getAllCategories();
 
         res.status(200).json({
