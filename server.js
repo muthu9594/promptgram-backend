@@ -12,6 +12,7 @@ const promptRoutes = require("./routes/promptRoutes");
 const ratingRoutes = require("./routes/ratingRoutes");
 const userRoutes = require("./routes/userRoutes");
 const homeRoutes = require("./routes/homeRoutes");
+const configRoutes = require("./routes/configRoutes")
 
 const app = express();
 
@@ -27,6 +28,7 @@ app.use("/api/prompt", promptRoutes);
 app.use("/api/rating", ratingRoutes);
 app.use("/api/user", userRoutes);
 app.use("/api/home", homeRoutes);
+app.use("/api/config",configRoutes)
 
 // Central error handler — keeps a thrown error from ever crashing
 // the whole function on Vercel (see Vercel's Express guide).

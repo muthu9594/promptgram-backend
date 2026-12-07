@@ -11,6 +11,6 @@ const {
 // router.patch("/:key", requireAdmin, updateConfig);
 router.get("/", getPublicConfig);
 router.get("/:key", getPublicConfigByKey);
-router.patch("/:key", updateConfig);
+router.post("/:key", updateConfig);
 
 module.exports = router;

@@ -64,6 +64,9 @@ const getAllBanners = async (req, res) => {
     try {
         const result = await bannerService.getAllBanners();
 
+        console.log("RESULT:",result);
+        
+
         res.status(200).json({
             success: true,
             result

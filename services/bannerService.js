@@ -154,7 +154,10 @@ const updateBanner = async (id, bannerData, file) => {
  */
 const getAllBanners = async () => {
     const db = await connectDB();
-    return db.collection("banners").find().sort({ sortOrder: 1 }).toArray();
+    const data = await  db.collection("banners").find().sort({ sortOrder: 1 }).toArray();
+    console.log(data,"DATA");
+    
+    return data;
 };
 
 /**
